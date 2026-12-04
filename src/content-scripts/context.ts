@@ -13,11 +13,14 @@ const TIMELINE_OUTER = "_ab8w";
 const TIMELINE_INNER = "_abc0"; // narrow, contains all articles
 const TIMELINE_ITEM_SELECTOR = "article > div.x78zum5.xdt5ytf.x5yr21d.xa1mljc"; // wrapper of a timeline item
 
-const STORY_NODE_WRAPPER = "x78zum5"; // the added node, not really the wrapper
-const STORY_INNER_NODE_WRAPPER = "_aa64"; // some inner node that's added after the wrapper
-const STORY_MODAL_SELECTOR = "div[style] > .x5yr21d.x1n2onr6.xh8yej3";
-const STORY_HEADER_SELECTOR = "._ac0m";
-const STORY_CONTENT_SELECTOR = "._ac50";
+const STORY_NODE_WRAPPER = "x1vjfegm"; // the added node, not really the wrapper
+const STORY_HIGHLIGHT_NODE = "x78zum5"; // the added node on highlights
+const STORY_INNER_NODE_WRAPPER = "xz5rk10"; // some inner node that's added after the wrapper
+const STORY_HIGHLIGHT_INNER_NODE = "x5yr21d"; // inner node for highlights
+const STORY_MODAL_SELECTOR =
+  "div[style] > .x5yr21d.x1n2onr6.xh8yej3:not(.x1i10hfl)";
+const STORY_HEADER_SELECTOR = ".x1xmf6yo > .x78zum5:not(.x6s0dn4)";
+const STORY_CONTENT_SELECTOR = ".x1n2onr6.x5yr21d[style]";
 
 const BUTTON_LIKE_CLASS = "_abl-";
 
@@ -32,7 +35,7 @@ const globalObserver = new MutationObserver((mutations) => {
     //
     // console.log(...added);
     const post = added.find(
-      (x) => x.tagName === "ARTICLE" && x.classList?.contains(POST_CLASS)
+      (x) => x.tagName === "ARTICLE" && x.classList?.contains(POST_CLASS),
     );
     if (post) {
       handleAddedPost(post);
@@ -46,11 +49,11 @@ const globalObserver = new MutationObserver((mutations) => {
         x.classList?.contains(POST_CLASS) ||
         x.classList?.contains(POST_POPUP) ||
         x.classList?.contains(POST_SINGLE_PAGE) ||
-        x.tagName === "ARTICLE"
+        x.tagName === "ARTICLE",
     );
     if (timeline) {
       const posts = document.querySelectorAll(
-        `article.${POST_CLASS},${TIMELINE_ITEM_SELECTOR},${POST_SINGLE_PAGE_SELECTOR}`
+        `article.${POST_CLASS},${TIMELINE_ITEM_SELECTOR},${POST_SINGLE_PAGE_SELECTOR}`,
       );
       posts.forEach((el) => handleAddedPost(el));
     }
@@ -58,7 +61,9 @@ const globalObserver = new MutationObserver((mutations) => {
     const newStory = added.find(
       (x) =>
         x.classList?.contains(STORY_NODE_WRAPPER) ||
-        x.classList?.contains(STORY_INNER_NODE_WRAPPER)
+        x.classList?.contains(STORY_HIGHLIGHT_NODE) ||
+        x.classList?.contains(STORY_INNER_NODE_WRAPPER) ||
+        x.classList?.contains(STORY_HIGHLIGHT_INNER_NODE),
     );
     if (newStory) {
       const actualStory = document.querySelector(STORY_MODAL_SELECTOR);
@@ -76,7 +81,10 @@ function handleStory(story: Element) {
   mark(header);
 
   header.prepend(
-    createStoryButton(`${STORY_MODAL_SELECTOR} ${STORY_CONTENT_SELECTOR}`, true)
+    createStoryButton(
+      `${STORY_MODAL_SELECTOR} ${STORY_CONTENT_SELECTOR}`,
+      true,
+    ),
   );
 }
 
@@ -117,16 +125,16 @@ function createPostButton(context: Element): HTMLElement {
 
 function createStoryButton(
   context: Element | string,
-  small = false
+  small = false,
 ): HTMLElement {
   return createBaseButton(
     () =>
       handleNearestMedia(
         typeof context === "string"
-          ? document.querySelector(context) ?? document.documentElement
-          : context
+          ? (document.querySelector(context) ?? document.documentElement)
+          : context,
       ),
-    small ? "20px" : "24px"
+    small ? "20px" : "24px",
   );
 }
 
@@ -143,16 +151,16 @@ function createBaseButton(onClick: () => void, size = "24px"): HTMLElement {
 
 function handleAlbum(ul: HTMLUListElement) {
   const buttons = Array.from(
-    ul.parentElement?.parentElement?.parentElement?.children ?? []
+    ul.parentElement?.parentElement?.parentElement?.children ?? [],
   ).filter((x) => x instanceof HTMLButtonElement);
   const hasBack = buttons.some((x) =>
-    x.classList.contains(ALBUM_BUTTON_BACK_CLASS)
+    x.classList.contains(ALBUM_BUTTON_BACK_CLASS),
   );
   const hasForth = buttons.some((x) =>
-    x.classList.contains(ALBUM_BUTTON_FORTH_CLASS)
+    x.classList.contains(ALBUM_BUTTON_FORTH_CLASS),
   );
   const possible = Array.from(ul.children).filter((x) =>
-    x.classList.contains(ALBUM_LI_CLASS)
+    x.classList.contains(ALBUM_LI_CLASS),
   );
   if (possible.length > 3) {
     possible.splice(0, possible.length - 3);
@@ -175,7 +183,7 @@ function handleNearestMedia(el: Element) {
     return handleVideo(video.item(0) as HTMLVideoElement);
   }
   return handleImage(
-    el.getElementsByTagName("img").item(0) as HTMLImageElement
+    el.getElementsByTagName("img").item(0) as HTMLImageElement,
   );
 }
 
@@ -184,10 +192,10 @@ function handleVideo(video: HTMLVideoElement) {
     video.src ||
       (
         Array.from(video.children).find(
-          (x) => x instanceof HTMLSourceElement
+          (x) => x instanceof HTMLSourceElement,
         ) as HTMLSourceElement | undefined
       )?.src,
-    "_blank"
+    "_blank",
   );
 }
 
@@ -206,6 +214,14 @@ function findProps(start: HTMLElement): string | undefined {
     const react = findReactPropertyName(el);
     if (react) {
       const childProps = (el as any)[react]?.children?.props;
+      if (Array.isArray(childProps?.implementations)) {
+        const impl = childProps?.implementations.find(
+          (i: any) => i.data?.hdSrc,
+        );
+        if (impl) {
+          return impl.data?.hdSrc;
+        }
+      }
       if (childProps?.hdSrc) {
         return childProps?.hdSrc;
       }
@@ -222,7 +238,7 @@ function findProps(start: HTMLElement): string | undefined {
 
 function findReactPropertyName(el: HTMLElement): string | undefined {
   return Object.keys(el).find(
-    (x) => x.startsWith("__reactEventHandlers") || x.startsWith("__reactProps")
+    (x) => x.startsWith("__reactEventHandlers") || x.startsWith("__reactProps"),
   );
 }
 
